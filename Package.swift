@@ -7,6 +7,8 @@ let package = Package(
     targets: [
         .target(name: "CCUsageCore"),
         .executableTarget(name: "CCUsageBar", dependencies: ["CCUsageCore"]),
-        .testTarget(name: "CCUsageCoreTests", dependencies: ["CCUsageCore"]),
+        // 测试用可执行 target（本机仅有 Command Line Tools，无 XCTest）。
+        // 用 `swift run CCUsageTests` 运行；零依赖自写断言 harness。
+        .executableTarget(name: "CCUsageTests", dependencies: ["CCUsageCore"]),
     ]
 )
