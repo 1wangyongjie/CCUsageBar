@@ -3,5 +3,7 @@
 let t = TestRunner()
 
 runSmokeTests(t)
+runModelsTests(t)
+runModelNormalizerTests(t)
 
 t.finish()
