@@ -11,19 +11,19 @@ public final class UsageEngine {
         self.index = FileIndex.load(from: indexURL)
     }
 
-    /// 全量遍历 *.jsonl；size+mtime 未变则复用缓存的每文件聚合，否则重解析。
+    /// 全量遍历 *.jsonl；size+mtime 未变则复用缓存的记录列表，否则重解析。
+    /// 跨文件全局去重（按 dedupKey）后再聚合，确保同一消息只计一次。
     public func scan(calendar: Calendar = Calendar.current) -> Aggregate {
         let fm = FileManager.default
-        let aggregator = Aggregator(calendar: calendar)
         var newIndex = FileIndex()
-        var total = Aggregate()
+        var allRecords: [UsageRecord] = []
 
         guard let en = fm.enumerator(
             at: projectsDir,
             includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles]
         ) else {
-            return total
+            return Aggregate()
         }
 
         for case let url as URL in en where url.pathExtension == "jsonl" {
@@ -32,19 +32,29 @@ public final class UsageEngine {
             let mtime = (attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? -1
             let path = url.path
 
-            let fileAgg: Aggregate
+            let fileRecords: [UsageRecord]
             if let cached = index.entries[path], cached.size == size, cached.mtime == mtime {
-                fileAgg = cached.aggregate
+                fileRecords = cached.records
             } else {
-                let records = (try? TranscriptParser.parse(contentsOf: url)) ?? []
-                fileAgg = aggregator.aggregate(records)
+                fileRecords = (try? TranscriptParser.parse(contentsOf: url)) ?? []
             }
-            newIndex.entries[path] = FileEntry(size: size, mtime: mtime, aggregate: fileAgg)
-            total.merge(fileAgg)
+            newIndex.entries[path] = FileEntry(size: size, mtime: mtime, records: fileRecords)
+            allRecords.append(contentsOf: fileRecords)
+        }
+
+        // 跨文件全局去重：非空 dedupKey 只保留首次出现。
+        var globalSeen = Set<String>()
+        var deduped: [UsageRecord] = []
+        for r in allRecords {
+            if r.dedupKey.isEmpty {
+                deduped.append(r)
+            } else if globalSeen.insert(r.dedupKey).inserted {
+                deduped.append(r)
+            }
         }
 
         index = newIndex
         try? index.save(to: indexURL)
-        return total
+        return Aggregator(calendar: calendar).aggregate(deduped)
     }
 }

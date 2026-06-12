@@ -1,7 +1,7 @@
 import Foundation
 
 /// 一条去重后的 assistant 用量记录。
-public struct UsageRecord: Equatable {
+public struct UsageRecord: Equatable, Codable {
     public let timestamp: Date
     public let model: String          // 原始 model 字符串（未归一）
     public let input: Int
@@ -9,9 +9,12 @@ public struct UsageRecord: Equatable {
     public let cacheRead: Int
     public let cacheWrite1h: Int
     public let cacheWrite5m: Int
+    /// 跨文件全局去重键（message.id + "|" + requestId）；空串表示无法去重。
+    public let dedupKey: String
 
     public init(timestamp: Date, model: String, input: Int, output: Int,
-                cacheRead: Int, cacheWrite1h: Int, cacheWrite5m: Int) {
+                cacheRead: Int, cacheWrite1h: Int, cacheWrite5m: Int,
+                dedupKey: String = "") {
         self.timestamp = timestamp
         self.model = model
         self.input = input
@@ -19,6 +22,7 @@ public struct UsageRecord: Equatable {
         self.cacheRead = cacheRead
         self.cacheWrite1h = cacheWrite1h
         self.cacheWrite5m = cacheWrite5m
+        self.dedupKey = dedupKey
     }
 }
 

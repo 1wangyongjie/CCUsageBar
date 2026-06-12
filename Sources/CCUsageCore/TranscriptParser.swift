@@ -37,10 +37,10 @@ public enum TranscriptParser {
 
             let id = (message["id"] as? String) ?? ""
             let requestId = (obj["requestId"] as? String) ?? ""
-            if !id.isEmpty || !requestId.isEmpty {
-                let key = id + "|" + requestId
-                if seen.contains(key) { return }
-                seen.insert(key)
+            let dedupKey = (id.isEmpty && requestId.isEmpty) ? "" : id + "|" + requestId
+            if !dedupKey.isEmpty {
+                if seen.contains(dedupKey) { return }
+                seen.insert(dedupKey)
             }
 
             let model = (message["model"] as? String) ?? "unknown"
@@ -64,7 +64,8 @@ public enum TranscriptParser {
                 output: intVal(usage["output_tokens"]),
                 cacheRead: intVal(usage["cache_read_input_tokens"]),
                 cacheWrite1h: w1h,
-                cacheWrite5m: w5m
+                cacheWrite5m: w5m,
+                dedupKey: dedupKey
             ))
         }
         return out

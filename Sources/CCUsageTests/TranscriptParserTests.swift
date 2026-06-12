@@ -37,6 +37,17 @@ public func runTranscriptParserTests(_ t: TestRunner) {
         t.expectEqual(recs[0].model, "claude-haiku-4-5")
     }
 
+    t.test("empty id and requestId not deduped") { t in
+        // 两条消息均无 message.id 也无 requestId（空键），不应被去重，应返回 2 条记录
+        let data = """
+        {"type":"assistant","timestamp":"2026-06-12T04:00:00.000Z","message":{"model":"claude-opus-4-8","usage":{"input_tokens":10,"output_tokens":0}}}
+        {"type":"assistant","timestamp":"2026-06-12T04:01:00.000Z","message":{"model":"claude-opus-4-8","usage":{"input_tokens":10,"output_tokens":0}}}
+        """
+        let recs = TranscriptParser.parse(data: Data(data.utf8))
+        t.expectEqual(recs.count, 2)
+        t.expectEqual(recs[0].dedupKey, "")
+    }
+
     t.test("cacheCreationFallbackWhenNoSplit") { t in
         let line = """
         {"type":"assistant","requestId":"r3","timestamp":"2026-06-12T03:00:00.000Z","message":{"id":"m3","model":"claude-opus-4-8","usage":{"input_tokens":0,"output_tokens":0,"cache_creation_input_tokens":40}}}

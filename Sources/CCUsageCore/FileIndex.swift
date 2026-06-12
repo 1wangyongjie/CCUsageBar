@@ -3,12 +3,12 @@ import Foundation
 public struct FileEntry: Codable, Equatable {
     public var size: Int
     public var mtime: Double          // timeIntervalSince1970
-    public var aggregate: Aggregate
+    public var records: [UsageRecord]
 
-    public init(size: Int, mtime: Double, aggregate: Aggregate) {
+    public init(size: Int, mtime: Double, records: [UsageRecord]) {
         self.size = size
         self.mtime = mtime
-        self.aggregate = aggregate
+        self.records = records
     }
 }
 
