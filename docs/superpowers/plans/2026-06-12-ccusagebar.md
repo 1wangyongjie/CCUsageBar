@@ -10,6 +10,18 @@
 
 ---
 
+## 测试约定（重要：本机无 Xcode/XCTest）
+
+实测环境只有 Command Line Tools，`swift test`（XCTest）无法运行。改用**零依赖自建测试运行器**：
+
+- 测试是一个**可执行 target `CCUsageTests`**（非 `.testTarget`），用 `swift run CCUsageTests` 运行，退出码非 0 表示有失败。
+- `Sources/CCUsageTests/TestRunner.swift` 提供断言：`expectEqual / expectTrue / expectNil / expectNotNil / expectClose(accuracy:)`，以及 `test("名称") { t in … }` 包装。
+- 每个测试文件导出 `func runXxxTests(_ t: TestRunner)`（普通 `import CCUsageCore`，被测类型均为 `public`，**不用 `@testable`**）。
+- `Sources/CCUsageTests/main.swift` 依次调用各 `runXxxTests(t)`，结尾 `t.finish()`。每新增一个测试文件，在 main.swift 加一行调用。
+
+**因此**：下文各 Task 中写成 XCTest 风格的测试块，实现时一律转换为本约定——
+`XCTestCase` 子类 → `func runXxxTests(_ t: TestRunner)`；`XCTAssertEqual(a,b)` → `t.expectEqual(a,b)`；`XCTAssertEqual(a,b,accuracy:x)` → `t.expectClose(a,b,accuracy:x)`；`XCTAssertNil` → `t.expectNil`；`XCTAssertTrue` → `t.expectTrue`；每个 `func testFoo()` → `t.test("foo") { t in … }`。运行命令 `swift test --filter X` → `swift run CCUsageTests`。
+
 ## File Structure
 
 ```
