@@ -54,13 +54,16 @@ CCUsageBar.app  (Swift, LSUIElement 纯菜单栏)
 - 顶层 `timestamp`（ISO8601 UTC）、`message.model`
 
 ### 去重（正确性关键）
-同一条消息在 jsonl 里会重复出现（实测同一 usage 连写 3 行）。**按 `message.id` + 顶层 `requestId` 组合键去重**，每条唯一消息只计一次，避免成本数倍虚高。
+同一条消息会重复出现：**①同一文件内**（实测同一 usage 连写 3 行）；**②跨文件**——同一 `message.id+requestId` 会出现在多个 jsonl（会话 resume/fork 拷贝、subagent 转写）。**按 `message.id` + 顶层 `requestId` 组合键全局去重**（跨所有文件），每条唯一消息只计一次，避免成本虚高。两者皆空时不参与去重（无法区分，全部保留）。
 
-### 增量扫描（避免每次全量重读 500+ 文件）
-- 本地索引 `Application Support/CCUsageBar/index.sqlite`，记录每个文件的 `path / mtime / size / lastByteOffset`，以及按「本地自然日」聚合的每日分量小计（按 model 分桶）。
-- 刷新时：对每个文件比较 `mtime/size`；仅读取自 `lastByteOffset` 起新增的字节并解析、累加；更新偏移。
+### 增量扫描（避免每次全量重读 500+ 文件，且保证跨文件去重）
+- 本地索引 `Application Support/CCUsageBar/index.json`，记录每个文件的 `path / mtime / size` + **该文件「文件内去重后的记录列表」**（`{dedupKey, ts, model, 各分量 token}`）。
+- 刷新时：对每个文件比较 `mtime/size`；未变则复用缓存记录列表，变更则重解析该文件。
+- 汇总：收集所有文件的记录 → **跨文件按 dedupKey 全局去重（首次出现胜出）** → 按本地自然日 + 归一模型聚合 → 算各时段。
 - 首次启动：全量建库，带进度态。
-- 文件被轮转/截断（新 size < 记录 size）时：该文件重建。
+- 文件被轮转/截断（新 size ≠ 记录 size）时：该文件重解析。
+
+> 设计演进：曾设想「每文件缓存聚合结果」，但终审在真实数据上发现跨文件重复消息，那种缓存无法做跨文件去重，故改为「每文件缓存去重后的记录列表 + 扫描时全局去重」。
 
 ### 归一化记录
 `{ tsLocal, model, input, output, cacheRead, cacheWrite1h, cacheWrite5m }`，按本地自然日累加进每日聚合表。各时段统计由每日聚合表按边界求和得到。
