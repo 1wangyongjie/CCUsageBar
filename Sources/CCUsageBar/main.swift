@@ -1,4 +1,8 @@
 import Foundation
-import CCUsageCore
 
-print("CCUsageBar \(CCUsageCore.version)")
+if CommandLine.arguments.contains("--report") {
+    Report.run()
+    exit(0)
+}
+
+CCUsageBarApp.main()
